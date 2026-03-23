@@ -1,32 +1,42 @@
 # OpenManager
 
+[中文说明](./README.zh-CN.md)
+
 OpenManager is a local-first project workspace manager built for OpenClaw.
 
-It treats:
+It helps OpenClaw users keep:
+
+- projects separated
+- sessions separated
+- memory organized
+- tasks and uploads attached to the right project
+- agent bindings stable over long-running work
+
+The product goal is simple: make multi-project work, long-running context, and project memory feel natural instead of forcing everything into one long chat thread.
+
+## Why It Exists
+
+OpenManager treats:
 
 - a project as the workspace boundary
-- an agent as the execution boundary
 - a session as the conversation boundary
+- an agent as the execution boundary
 
-The goal is simple: help OpenClaw users keep multiple projects, memories, tasks, uploads, and agent bindings cleanly separated without turning everything into one long chat thread.
+That model works especially well when you are:
 
-## What You Get
+- running several OpenClaw projects in parallel
+- revisiting the same project across many days
+- switching between planning, execution, debugging, and release work
+- trying to avoid re-explaining context every time you continue
 
-- Multi-project local workspace management
-- Project-level shared memory plus session-level memory layers
-- Task tracking and file uploads per project
-- One-click binding to dedicated OpenClaw agents
-- Optional local Codex execution for project workspaces
-- Cron and Skills panels for OpenClaw power users
-
-## Quick Start
+## Quick Deploy
 
 ### Requirements
 
 - Node.js 20+
 - OpenClaw installed and already working in your shell
 
-### Run locally
+### Local install
 
 ```bash
 git clone https://github.com/Adkid-Zephyr/OpenManager.git
@@ -34,8 +44,6 @@ cd OpenManager
 npm install
 npm start
 ```
-
-This starts a local-only server on `127.0.0.1:3456` by default.
 
 Then open:
 
@@ -49,21 +57,128 @@ The manual is available at:
 http://127.0.0.1:3456/manual.html
 ```
 
-## Screenshots
+### What this does
 
-Add 3 to 5 screenshots here before publishing:
+- Starts a local web UI
+- Starts a local Node.js API
+- Stores runtime data in your OpenClaw workspace, not in the repo
+- Uses OpenClaw for agent listing, chat execution, models, Skills, and Cron
 
-- dashboard overview
-- project settings and agent binding
-- session conversation view
-- memory panel
-- cron or skills panel
+### Fast path for OpenClaw or Codex
 
-Suggested location:
+If you want another coding agent to deploy this repo for you locally, this prompt is usually enough:
 
 ```text
-docs/screenshots/
+Clone https://github.com/Adkid-Zephyr/OpenManager.git, install dependencies, start the local server, verify http://127.0.0.1:3456/ and http://127.0.0.1:3456/manual.html both load, then tell me how to keep it running.
 ```
+
+## Screenshots
+
+### Workspace overview
+
+![OpenManager overview](./docs/screenshots/review-overview-root.png)
+
+### Shared memory
+
+![OpenManager shared memory](./docs/screenshots/guide-memory-focus.png)
+
+### Session memory
+
+![OpenManager session memory](./docs/screenshots/guide-conversation-focus.png)
+
+### Skills
+
+![OpenManager skills](./docs/screenshots/guide-skills-focus.png)
+
+### Cron
+
+![OpenManager cron](./docs/screenshots/guide-cron-focus.png)
+
+## How It Works
+
+### Product model
+
+```mermaid
+flowchart LR
+  A["Project"] --> B["Shared memory"]
+  A --> C["Sessions"]
+  A --> D["Tasks"]
+  A --> E["Uploads"]
+  A --> F["Agent / runtime settings"]
+  C --> G["Raw conversation history"]
+  C --> H["Hot memory"]
+  C --> I["Facts"]
+  C --> J["Summaries"]
+```
+
+### Runtime architecture
+
+```mermaid
+flowchart LR
+  U["Browser UI"] --> S["OpenManager local server"]
+  S --> W["OpenClaw workspace files"]
+  S --> O["OpenClaw CLI / Gateway"]
+  W --> P["projects/<project>/ memory tasks uploads"]
+  O --> R["Agents / models / chat / skills / cron"]
+```
+
+### Chat and memory flow
+
+```mermaid
+flowchart TD
+  A["User message"] --> B["Project + session context"]
+  B --> C["shared.md"]
+  B --> D["hot.json + facts.json"]
+  B --> E["summary.md"]
+  B --> F["recent jsonl entries"]
+  C --> G["OpenClaw run"]
+  D --> G
+  E --> G
+  F --> G
+  G --> H["Assistant reply"]
+  H --> I["Session memory updated"]
+```
+
+## What You Get
+
+- Multi-project local workspace management
+- Shared memory at the project level
+- Session-level memory layers for long-running conversations
+- Task tracking and file uploads per project
+- One-click binding to dedicated OpenClaw agents
+- Optional local Codex execution for project workspaces
+- Cron and Skills panels for OpenClaw power users
+- A local user manual built into the app
+
+## Recommended User Flow
+
+1. Create a project for a long-running theme.
+2. Fill in shared memory with goal, scope, constraints, and next steps.
+3. Create separate sessions for planning, implementation, debugging, or release.
+4. Attach tasks and uploads to the same project instead of scattering them across tools.
+5. Bind a dedicated agent when the project becomes serious and long-lived.
+
+Recommended naming patterns:
+
+- Project names: `官网改版`, `数据看板`, `内容选题库`, `客户交付 Alpha`
+- Session names: `需求梳理`, `接口联调`, `发布收尾`, `问题排查`
+
+## OpenClaw Integration
+
+OpenManager depends on the OpenClaw CLI for several features:
+
+- list and create agents
+- chat through gateway agents
+- list models
+- manage Skills
+- manage Cron jobs
+
+OpenManager is local-first, but some actions have global side effects:
+
+- Skills toggles write to your OpenClaw user config
+- Cron jobs are created in your OpenClaw runtime
+
+That behavior is intentional, but it should be understood before use.
 
 ## Environment Variables
 
@@ -81,6 +196,9 @@ docs/screenshots/
 
 - `OPENCLAW_HOME`
   Optional override for the OpenClaw home directory
+
+- `OPENMANAGER_ALLOWED_ORIGINS`
+  Optional comma-separated list of extra origins allowed to call the local API
 
 If no workspace override is provided, OpenManager falls back to:
 
@@ -117,35 +235,51 @@ The initial `shared.md` template is intentionally guided so new users can fill i
 - working agreements
 - next steps
 
-Recommended naming patterns:
-
-- Project names: `官网改版`, `数据看板`, `内容选题库`, `客户交付 Alpha`
-- Session names: `需求梳理`, `接口联调`, `发布收尾`, `问题排查`
-
-## OpenClaw Integration
-
-OpenManager depends on the OpenClaw CLI for several features:
-
-- list and create agents
-- chat through gateway agents
-- list models
-- manage Skills
-- manage Cron jobs
-
-OpenManager is local-first, but some actions have global side effects:
-
-- Skills toggles write to your OpenClaw user config
-- Cron jobs are created in your OpenClaw runtime
-
-That behavior is intentional, but it should be understood before use.
-
 ## Privacy And Safety
 
 - This repo is designed to stay free of personal runtime data
 - Project conversations, uploads, and memory files live in the workspace, not in the repo
 - The default server host is `127.0.0.1` to avoid exposing the UI on your LAN by accident
 - Browser API access is restricted to the local OpenManager origin by default, which reduces the risk of arbitrary websites calling your local API while the app is running
+- The default local workflow at `http://127.0.0.1:3456/` is not affected by that restriction
+- If you intentionally serve the UI from another origin, set `OPENMANAGER_ALLOWED_ORIGINS` accordingly
 - Keep the default `HOST=127.0.0.1` unless you intentionally trust the network and understand the exposure
+
+## Troubleshooting
+
+### The page loads but project actions fail
+
+Check whether OpenClaw works in the same shell:
+
+```bash
+openclaw --help
+```
+
+### I want OpenManager data in another workspace
+
+Start it with:
+
+```bash
+OPENMANAGER_WORKSPACE_DIR=/your/path npm start
+```
+
+### I use a custom reverse proxy or origin
+
+Allow that origin explicitly:
+
+```bash
+OPENMANAGER_ALLOWED_ORIGINS=https://your-domain.example npm start
+```
+
+### I want it reachable from my LAN
+
+You can bind another host, but that is no longer the safest default:
+
+```bash
+HOST=0.0.0.0 npm start
+```
+
+Only do this when you understand the network exposure.
 
 ## Scripts
 
@@ -177,6 +311,7 @@ openmanager/
 │   ├── server.js
 │   ├── lib/
 │   └── routes/
+├── docs/
 ├── scripts/
 ├── cli.js
 ├── USER_GUIDE.md
@@ -192,6 +327,7 @@ openmanager/
 
 ## Docs
 
+- [中文说明](./README.zh-CN.md)
 - [USER_GUIDE.md](./USER_GUIDE.md)
 - [SEPARATION_NOTES.md](./SEPARATION_NOTES.md)
 - [SKILL.md](./SKILL.md)
