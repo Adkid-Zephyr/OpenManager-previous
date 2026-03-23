@@ -2,6 +2,28 @@
 
 [中文说明](./README.zh-CN.md)
 
+<p align="center">
+  <img src="./docs/assets/openmanager-wordmark.svg" alt="OpenManager" width="100%">
+</p>
+
+<p align="center">
+  <img alt="release" src="https://img.shields.io/github/v/release/Adkid-Zephyr/OpenManager?display_name=tag&style=flat-square">
+  <img alt="license" src="https://img.shields.io/github/license/Adkid-Zephyr/OpenManager?style=flat-square">
+  <img alt="node" src="https://img.shields.io/badge/node-20%2B-1F7A5A?style=flat-square">
+  <img alt="local first" src="https://img.shields.io/badge/local--first-yes-1B2F78?style=flat-square">
+  <img alt="openclaw" src="https://img.shields.io/badge/OpenClaw-integrated-2347D3?style=flat-square">
+</p>
+
+<p align="center">
+  A local-first workspace UI built for OpenClaw, designed for multi-project work, persistent memory, and clean session boundaries.
+</p>
+
+<p align="center">
+  <a href="#in-one-minute"><strong>Deploy in 1 minute</strong></a> ·
+  <a href="#one-click-prompt-for-openclaw"><strong>OpenClaw deploy prompt</strong></a> ·
+  <a href="./README.zh-CN.md"><strong>中文说明</strong></a>
+</p>
+
 OpenManager is a local-first workspace UI built for OpenClaw.
 
 It gives OpenClaw users a durable project layer on top of normal chat:
@@ -12,7 +34,9 @@ It gives OpenClaw users a durable project layer on top of normal chat:
 
 If you often work across multiple projects, return to the same context over many days, or hate re-explaining background every time you continue, OpenManager is built for that.
 
-![OpenManager overview](./docs/screenshots/review-overview-root.png)
+<p align="center">
+  <img src="./docs/screenshots/review-overview-root.png" alt="OpenManager overview" width="100%">
+</p>
 
 ## Why OpenManager
 
@@ -91,21 +115,36 @@ I want to deploy OpenManager locally for daily OpenClaw use. Clone https://githu
 
 ## Product Tour
 
-### Shared memory
-
-![OpenManager shared memory](./docs/screenshots/guide-memory-focus.png)
-
-### Session memory
-
-![OpenManager session memory](./docs/screenshots/guide-conversation-focus.png)
-
-### Skills
-
-![OpenManager skills](./docs/screenshots/guide-skills-focus.png)
-
-### Cron
-
-![OpenManager cron](./docs/screenshots/guide-cron-focus.png)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Shared memory</strong><br>
+      Project goals, scope, constraints, and long-lived working context.
+      <br><br>
+      <img src="./docs/screenshots/guide-memory-focus.png" alt="OpenManager shared memory" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>Session memory</strong><br>
+      Ongoing conversation state, recent conclusions, and next-step continuity.
+      <br><br>
+      <img src="./docs/screenshots/guide-conversation-focus.png" alt="OpenManager session memory" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Skills panel</strong><br>
+      Check what is available, disabled, or missing before serious project work.
+      <br><br>
+      <img src="./docs/screenshots/guide-skills-focus.png" alt="OpenManager skills" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>Cron panel</strong><br>
+      Turn recurring review, reminder, or inspection steps into repeatable workflows.
+      <br><br>
+      <img src="./docs/screenshots/guide-cron-focus.png" alt="OpenManager cron" width="100%">
+    </td>
+  </tr>
+</table>
 
 ## Screenshots
 
@@ -157,15 +196,6 @@ flowchart TD
 ```
 
 ## What You Get
-
-- Multi-project local workspace management
-- Shared memory at the project level
-- Session-level memory layers for long-running conversations
-- Task tracking and file uploads per project
-- One-click binding to dedicated OpenClaw agents
-- Optional local Codex execution for project workspaces
-- Cron and Skills panels for OpenClaw power users
-- A local user manual built into the app
 
 ## Recommended User Flow
 

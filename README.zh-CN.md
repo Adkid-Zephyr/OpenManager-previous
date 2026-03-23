@@ -2,6 +2,28 @@
 
 [English README](./README.md)
 
+<p align="center">
+  <img src="./docs/assets/openmanager-wordmark.svg" alt="OpenManager" width="100%">
+</p>
+
+<p align="center">
+  <img alt="release" src="https://img.shields.io/github/v/release/Adkid-Zephyr/OpenManager?display_name=tag&style=flat-square">
+  <img alt="license" src="https://img.shields.io/github/license/Adkid-Zephyr/OpenManager?style=flat-square">
+  <img alt="node" src="https://img.shields.io/badge/node-20%2B-1F7A5A?style=flat-square">
+  <img alt="local first" src="https://img.shields.io/badge/local--first-yes-1B2F78?style=flat-square">
+  <img alt="openclaw" src="https://img.shields.io/badge/OpenClaw-integrated-2347D3?style=flat-square">
+</p>
+
+<p align="center">
+  一个为 OpenClaw 设计的本地优先项目工作台，重点解决多项目并行、长期记忆和清晰的会话边界。
+</p>
+
+<p align="center">
+  <a href="#一分钟部署"><strong>一分钟部署</strong></a> ·
+  <a href="#给-openclaw-的一键部署-prompt"><strong>OpenClaw 一键部署</strong></a> ·
+  <a href="./README.md"><strong>English README</strong></a>
+</p>
+
 OpenManager 是一个为 OpenClaw 设计的本地优先项目工作台。
 
 它的作用是给 OpenClaw 补上一层更稳定的“项目工作空间”：
@@ -12,7 +34,9 @@ OpenManager 是一个为 OpenClaw 设计的本地优先项目工作台。
 
 如果你经常同时推进多个项目、长期续接上下文、或者不想每次重新解释背景，OpenManager 就是为这种使用方式准备的。
 
-![OpenManager overview](./docs/screenshots/review-overview-root.png)
+<p align="center">
+  <img src="./docs/screenshots/review-overview-root.png" alt="OpenManager overview" width="100%">
+</p>
 
 ## 为什么做这个项目
 
@@ -91,21 +115,36 @@ http://127.0.0.1:3456/manual.html
 
 ## 产品预览
 
-### 共享记忆
-
-![OpenManager shared memory](./docs/screenshots/guide-memory-focus.png)
-
-### 会话记忆
-
-![OpenManager session memory](./docs/screenshots/guide-conversation-focus.png)
-
-### Skills 面板
-
-![OpenManager skills](./docs/screenshots/guide-skills-focus.png)
-
-### Cron 面板
-
-![OpenManager cron](./docs/screenshots/guide-cron-focus.png)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>共享记忆</strong><br>
+      用来沉淀项目目标、范围、约束和长期有效的背景信息。
+      <br><br>
+      <img src="./docs/screenshots/guide-memory-focus.png" alt="OpenManager shared memory" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>会话记忆</strong><br>
+      用来保持当前线程的工作状态、最近结论和下一步接续。
+      <br><br>
+      <img src="./docs/screenshots/guide-conversation-focus.png" alt="OpenManager session memory" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Skills 面板</strong><br>
+      正式工作前先确认哪些能力可用、缺依赖或暂时关闭。
+      <br><br>
+      <img src="./docs/screenshots/guide-skills-focus.png" alt="OpenManager skills" width="100%">
+    </td>
+    <td width="50%" valign="top">
+      <strong>Cron 面板</strong><br>
+      把固定的提醒、巡检和回顾动作做成可重复工作流。
+      <br><br>
+      <img src="./docs/screenshots/guide-cron-focus.png" alt="OpenManager cron" width="100%">
+    </td>
+  </tr>
+</table>
 
 ## 项目截图
 
@@ -157,15 +196,6 @@ flowchart TD
 ```
 
 ## 你能得到什么
-
-- 多项目本地工作台
-- 项目级共享记忆
-- 面向长对话的会话记忆分层
-- 每个项目自己的任务和上传文件
-- 一键绑定专属 OpenClaw agent
-- 可选的本地 Codex 执行模式
-- 面向高阶用户的 Skills / Cron 面板
-- 内置的可视化用户手册
 
 ## 推荐使用方式
 
