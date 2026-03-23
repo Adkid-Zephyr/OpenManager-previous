@@ -4,6 +4,7 @@ import { join } from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import {
+  resolveOpenClawModel,
   PROJECTS_DIR,
   getProjectOrThrow,
   readIndex,
@@ -42,21 +43,6 @@ function buildAgentSlug(name) {
 
   return `project-${Buffer.from(name).toString('hex').slice(0, 16)}`;
 }
-
-function normalizeOpenClawAgentModel(model) {
-  const value = String(model || '').trim();
-  if (!value) {
-    return DEFAULT_MODEL;
-  }
-  if (value.includes('/')) {
-    return value;
-  }
-  if (/^(qwen|glm|kimi|minimax)/i.test(value)) {
-    return `bailian/${value}`;
-  }
-  return value;
-}
-
 function shouldRefreshProjectAgentsFile(content) {
   const value = String(content || '');
   return !value || value.includes(PROJECT_BOOTSTRAP_MARKER) || value.startsWith('# AGENTS.md - Your Workspace');
@@ -107,15 +93,26 @@ async function createAndBindProjectAgent(project, config, options = {}) {
   }
 
   const workspacePath = options.workspacePath || config.workspacePath || project.path;
-  const model = normalizeOpenClawAgentModel(options.model || config.model || DEFAULT_MODEL);
+  const model = resolveOpenClawModel(options.model || config.model || DEFAULT_MODEL) || null;
+  const args = [
+    'openclaw',
+    'agents',
+    'add',
+    JSON.stringify(nextId),
+    '--workspace',
+    JSON.stringify(workspacePath)
+  ];
 
-  await execAsync(
-    `openclaw agents add ${JSON.stringify(nextId)} --workspace ${JSON.stringify(workspacePath)} --model ${JSON.stringify(model)} --non-interactive --json`,
-    {
-      timeout: 20000,
-      env: { ...process.env, HOME: process.env.HOME }
-    }
-  );
+  if (model) {
+    args.push('--model', JSON.stringify(model));
+  }
+
+  args.push('--non-interactive', '--json');
+
+  await execAsync(args.join(' '), {
+    timeout: 20000,
+    env: { ...process.env, HOME: process.env.HOME }
+  });
 
   const nextConfig = {
     ...config,
@@ -180,7 +177,7 @@ export const projectRoutes = {
       description: description || buildDefaultProjectDescription(name),
       createdAt: new Date().toISOString(),
       currentSession: null,
-      model: normalizeOpenClawAgentModel(model || DEFAULT_MODEL),
+      model: resolveOpenClawModel(model || DEFAULT_MODEL) || null,
       tags: [],
       agentId: null,
       workspacePath: workspacePath || null,
@@ -296,7 +293,7 @@ export const projectRoutes = {
 
     const config = JSON.parse(await readFile(configPath, 'utf-8'));
     const pick = (key, fallback) => Object.prototype.hasOwnProperty.call(body, key) ? body[key] : fallback;
-    const selectedModel = normalizeOpenClawAgentModel(pick('model', config.model ?? DEFAULT_MODEL) || DEFAULT_MODEL);
+    const selectedModel = resolveOpenClawModel(pick('model', config.model ?? DEFAULT_MODEL) || DEFAULT_MODEL) || null;
     const nextConfig = {
       ...config,
       description: pick('description', config.description ?? '') ?? '',

@@ -3,7 +3,7 @@ import { mkdir, open as openFile, readFile } from 'fs/promises';
 import { exec, spawn } from 'child_process';
 import { basename, join } from 'path';
 import { promisify } from 'util';
-import { HOME_DIR, WORKSPACE_DIR } from '../context.js';
+import { DEFAULT_AGENT_ID, DEFAULT_MODEL, HOME_DIR, RUNTIME_DEFAULTS, WORKSPACE_DIR } from '../context.js';
 import {
   appendSessionEntry,
   getRecentSessionEntries,
@@ -1197,6 +1197,14 @@ export const openclawRoutes = {
     }
   },
 
+  'GET /api/openclaw/runtime': async () => ({
+    workspaceDir: WORKSPACE_DIR,
+    defaultAgentId: DEFAULT_AGENT_ID,
+    defaultAgentWorkspace: RUNTIME_DEFAULTS.defaultAgentWorkspace,
+    defaultModel: DEFAULT_MODEL,
+    source: RUNTIME_DEFAULTS.source
+  }),
+
   'GET /api/openclaw/models': async () => {
     try {
       const { stdout } = await execAsync('openclaw models list --json', {
@@ -1211,7 +1219,8 @@ export const openclawRoutes = {
 
       return {
         count: models.length,
-        defaultModel: defaultModel?.name || null,
+        defaultModel: defaultModel?.key || defaultModel?.name || null,
+        defaultModelName: defaultModel?.name || null,
         models
       };
     } catch (error) {

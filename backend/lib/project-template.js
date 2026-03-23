@@ -1,4 +1,6 @@
-export const DEFAULT_MODEL = 'bailian/qwen3.5-plus';
+import { DEFAULT_MODEL as RUNTIME_DEFAULT_MODEL } from '../context.js';
+
+export const DEFAULT_MODEL = RUNTIME_DEFAULT_MODEL || '';
 export const PROJECT_BOOTSTRAP_MARKER = '<!-- OPENMANAGER_PROJECT_BOOTSTRAP -->';
 
 export function buildDefaultProjectDescription(name) {
