@@ -1127,7 +1127,7 @@
         建议把项目名写成一个长期工作主题，把会话名写成当前阶段，例如「需求梳理」「接口联调」「发布收尾」。
       </div>
       <div class="helper-card" id="createProjectRuntimeDefaults" style="margin-bottom: 16px;">
-        正在读取当前 OpenManager 实例的默认 agent、workspace 和模型。
+        正在读取当前 OpenManager 实例的默认模型和运行时配置。
       </div>
       <div class="form-group" style="margin-bottom: 12px;">
         <label class="checkbox-card">
@@ -1150,7 +1150,7 @@
             <select id="newProjectModelSelect" onchange="syncModelInputFromSelect('newProjectModel', 'newProjectModelSelect')" style="width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; margin-bottom: 10px;">
               <option value="">正在加载可用模型...</option>
             </select>
-            <input type="text" id="newProjectModel" value="" placeholder="将优先使用当前 OpenClaw 默认模型，也支持手动输入" oninput="syncModelSelectFromInput('newProjectModel', 'newProjectModelSelect')">
+            <input type="text" id="newProjectModel" value="" placeholder="留空则跟随当前 OpenClaw 默认模型，也支持手动输入 alias 或 provider/model" oninput="syncModelSelectFromInput('newProjectModel', 'newProjectModelSelect')">
             <div class="muted-note" id="newProjectModelNote">将从 OpenClaw 同步可用模型，也支持手动输入别名或完整 model id。</div>
           </div>
         </div>
@@ -1268,8 +1268,8 @@
     let runtimeDefaults = {
       workspaceDir: '',
       defaultAgentId: '',
+      defaultAgentWorkspace: '',
       defaultModel: '',
-      requestedAgentId: '',
       source: {}
     };
     const activeRunStatuses = {};
@@ -1364,59 +1364,6 @@
       }
     }
 
-    function getPreferredModelValue(explicitValue = '') {
-      return String(explicitValue || '').trim() || runtimeDefaults.defaultModel || '';
-    }
-
-    function updateRuntimeDefaultsHint() {
-      const hint = document.getElementById('createProjectRuntimeDefaults');
-      if (!hint) return;
-
-      const parts = [];
-      if (runtimeDefaults.defaultAgentId) {
-        parts.push(`默认 Agent：${runtimeDefaults.defaultAgentId}`);
-      } else {
-        parts.push('默认 Agent：main');
-      }
-
-      if (runtimeDefaults.workspaceDir) {
-        parts.push(`工作区：${runtimeDefaults.workspaceDir}`);
-      }
-
-      if (runtimeDefaults.defaultModel) {
-        parts.push(`默认模型：${runtimeDefaults.defaultModel}`);
-      }
-
-      hint.textContent = `当前实例默认值：${parts.join(' · ')}。新项目会优先继承这些设置，你仍然可以在项目设置里改。`;
-    }
-
-    async function loadRuntimeDefaults() {
-      try {
-        const data = await api.openclaw.runtime();
-        runtimeDefaults = {
-          workspaceDir: data.workspaceDir || '',
-          defaultAgentId: data.defaultAgentId || '',
-          defaultModel: data.defaultModel || '',
-          requestedAgentId: data.requestedAgentId || '',
-          source: data.source || {}
-        };
-      } catch {
-        runtimeDefaults = {
-          workspaceDir: '',
-          defaultAgentId: '',
-          defaultModel: '',
-          requestedAgentId: '',
-          source: {}
-        };
-      }
-
-      const modelInput = document.getElementById('newProjectModel');
-      if (modelInput) {
-        modelInput.value = getPreferredModelValue(modelInput.value);
-      }
-      updateRuntimeDefaultsHint();
-    }
-
     function scheduleAgentPrefetch() {
       const run = () => loadAgentOptions().catch(() => null);
       if (window.requestIdleCallback) {
@@ -1461,7 +1408,7 @@
     async function loadModelOptions(force = false) {
       const fresh = cachedModels && (Date.now() - cachedModelsAt) < MODEL_CACHE_TTL;
       if (!force && fresh) {
-        return { models: cachedModels, defaultModel: cachedModels.find(model => (model.tags || []).includes('default'))?.name || null };
+        return { models: cachedModels, defaultModel: cachedModels.find(model => (model.tags || []).includes('default'))?.key || null };
       }
 
       if (!force && modelsPromise) {
@@ -1474,7 +1421,7 @@
           cachedModelsAt = Date.now();
           return {
             models: cachedModels,
-            defaultModel: data.defaultModel || cachedModels.find(model => (model.tags || []).includes('default'))?.name || null
+            defaultModel: data.defaultModel || cachedModels.find(model => (model.tags || []).includes('default'))?.key || null
           };
         })
         .finally(() => {
@@ -1482,6 +1429,59 @@
         });
 
       return modelsPromise;
+    }
+
+    function getPreferredModelValue(explicitValue = '') {
+      return String(explicitValue || '').trim() || runtimeDefaults.defaultModel || '';
+    }
+
+    function updateRuntimeDefaultsHint() {
+      const hint = document.getElementById('createProjectRuntimeDefaults');
+      if (!hint) return;
+
+      const parts = [];
+      if (runtimeDefaults.defaultModel) {
+        parts.push(`默认模型：${runtimeDefaults.defaultModel}`);
+      } else {
+        parts.push('默认模型：未指定（跟随 OpenClaw 当前默认）');
+      }
+
+      if (runtimeDefaults.defaultAgentId) {
+        parts.push(`实例默认 Agent：${runtimeDefaults.defaultAgentId}`);
+      }
+
+      if (runtimeDefaults.workspaceDir) {
+        parts.push(`工作区：${runtimeDefaults.workspaceDir}`);
+      }
+
+      hint.textContent = `当前实例运行时：${parts.join(' · ')}。新项目和新 agent 会优先继承这里的模型默认值，但你仍然可以手动覆盖。`;
+    }
+
+    async function loadRuntimeDefaults() {
+      try {
+        const data = await api.openclaw.runtime();
+        runtimeDefaults = {
+          workspaceDir: data.workspaceDir || '',
+          defaultAgentId: data.defaultAgentId || '',
+          defaultAgentWorkspace: data.defaultAgentWorkspace || '',
+          defaultModel: data.defaultModel || '',
+          source: data.source || {}
+        };
+      } catch {
+        runtimeDefaults = {
+          workspaceDir: '',
+          defaultAgentId: '',
+          defaultAgentWorkspace: '',
+          defaultModel: '',
+          source: {}
+        };
+      }
+
+      const modelInput = document.getElementById('newProjectModel');
+      if (modelInput) {
+        modelInput.value = getPreferredModelValue(modelInput.value);
+      }
+      updateRuntimeDefaultsHint();
     }
 
     function buildAgentSelectOptions(agents, selectedId, loading = false) {
@@ -1510,14 +1510,16 @@
       const options = [`<option value="">手动输入 / 保持当前值</option>`];
 
       (models || []).forEach((model) => {
-        const matches = normalizedSelected && [model.name, model.key].includes(normalizedSelected);
-        const tag = model.name === defaultModel || (Array.isArray(model.tags) && model.tags.includes('default'))
+        const matches = normalizedSelected && [model.key, model.name].includes(normalizedSelected);
+        const isDefault = model.key === defaultModel || model.name === defaultModel || (Array.isArray(model.tags) && model.tags.includes('default'));
+        const tag = isDefault
           ? ' · default'
           : '';
         const inputTag = model.input ? ` · ${model.input}` : '';
-        const label = `${model.name}${tag}${inputTag}`;
+        const keyTag = model.key && model.key !== model.name ? ` · ${model.key}` : '';
+        const label = `${model.name}${keyTag}${tag}${inputTag}`;
         options.push(
-          `<option value="${escapeHtml(model.name)}" ${matches ? 'selected' : ''}>${escapeHtml(label)}</option>`
+          `<option value="${escapeHtml(model.key || model.name)}" ${matches ? 'selected' : ''}>${escapeHtml(label)}</option>`
         );
       });
 
@@ -1547,15 +1549,14 @@
       const note = document.getElementById(noteId);
       if (!select || !input) return;
 
-      const currentValue = String(value || input.value || '').trim();
-      const resolvedValue = getPreferredModelValue(currentValue);
-      input.value = resolvedValue;
-      select.innerHTML = buildModelSelectOptions(cachedModels, resolvedValue, null, !cachedModels);
+      const currentValue = getPreferredModelValue(value || input.value || '');
+      input.value = currentValue;
+      select.innerHTML = buildModelSelectOptions(cachedModels, currentValue, null, !cachedModels);
       syncModelSelectFromInput(inputId, selectId);
 
       if (note) {
         note.textContent = cachedModels
-          ? `已从缓存同步 ${cachedModels.length} 个可用模型，可继续手动输入别名或完整 model id。`
+          ? `已从缓存同步 ${cachedModels.length} 个可用模型，可继续手动输入 alias 或完整 provider/model。`
           : '正在从 OpenClaw 同步可用模型...';
       }
 
@@ -1564,7 +1565,7 @@
         select.innerHTML = buildModelSelectOptions(models, input.value, defaultModel, false);
         syncModelSelectFromInput(inputId, selectId);
         if (note) {
-          note.textContent = `已同步 ${models.length} 个可用模型${defaultModel ? `，默认是 ${defaultModel}` : ''}。也支持手动输入别名或完整 model id。`;
+          note.textContent = `已同步 ${models.length} 个可用模型${defaultModel ? `，当前默认是 ${defaultModel}` : ''}。也支持手动输入 alias 或完整 provider/model。`;
         }
       } catch (error) {
         if (note) {
@@ -2779,7 +2780,7 @@
           : '主工作区';
       document.getElementById('infoModel').textContent = project.config?.runtime === 'local'
         ? '本地 Codex'
-        : (project.config?.model || runtimeDefaults.defaultModel || '未指定（跟随 OpenClaw 默认）');
+        : (project.config?.model || runtimeDefaults.defaultModel || '未指定（跟随 OpenClaw 当前默认）');
     }
     
     // 切换标签页
@@ -2916,7 +2917,7 @@
               <div class="form-group">
                 <label>默认模型</label>
                 <select id="projectModelSelect" onchange="syncModelInputFromSelect('projectModel', 'projectModelSelect')" style="width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; margin-bottom: 10px;">${buildModelSelectOptions(cachedModels, getPreferredModelValue(config.model), null, !cachedModels)}</select>
-                <input type="text" id="projectModel" value="${escapeHtml(getPreferredModelValue(config.model))}" placeholder="留空则跟随当前 OpenClaw 默认模型，也支持手动输入" oninput="syncModelSelectFromInput('projectModel', 'projectModelSelect')">
+                <input type="text" id="projectModel" value="${escapeHtml(getPreferredModelValue(config.model))}" placeholder="留空则跟随当前 OpenClaw 默认模型，也支持手动输入 alias 或 provider/model" oninput="syncModelSelectFromInput('projectModel', 'projectModelSelect')">
                 <div class="muted-note" id="projectModelNote">${cachedModels ? `已从缓存同步 ${cachedModels.length} 个可用模型。` : '正在后台加载可用模型...'}</div>
               </div>
             </div>
@@ -2984,7 +2985,7 @@
         selectId: 'projectModelSelect',
         inputId: 'projectModel',
         noteId: 'projectModelNote',
-        value: getPreferredModelValue(config.model)
+        value: config.model || ''
       });
       toggleProjectWorkspacePathField();
     }
@@ -3036,7 +3037,7 @@
           document.getElementById('projectAgentId').innerHTML = buildAgentSelectOptions(agents, result.agentId, false);
         }
         document.getElementById('projectWorkspacePath').value = result.workspacePath || '';
-        document.getElementById('projectModel').value = getPreferredModelValue(result.model);
+        document.getElementById('projectModel').value = result.model || getPreferredModelValue();
 
         showToast(`✅ 已创建并绑定 Agent：${result.agentId}`);
         await loadProjects();

@@ -9,8 +9,16 @@ export const HOME_DIR = process.env.HOME || homedir();
 export const OPENCLAW_HOME = process.env.OPENCLAW_HOME || join(HOME_DIR, '.openclaw');
 export const OPENCLAW_CONFIG_PATH = join(OPENCLAW_HOME, 'openclaw.json');
 
+function normalizeString(value) {
+  return String(value || '').trim();
+}
+
 function normalizePath(path) {
-  return String(path || '').trim().replace(/\/+$/, '');
+  return normalizeString(path).replace(/\/+$/, '');
+}
+
+function normalizeModelLookup(value) {
+  return normalizeString(value).toLowerCase();
 }
 
 function readOpenClawConfigSync() {
@@ -30,53 +38,155 @@ function listConfiguredAgents(config) {
 }
 
 function resolveConfiguredAgent(agentId, agents) {
-  if (!agentId) return null;
-  return agents.find((agent) => agent?.id === agentId) || null;
+  const normalizedAgentId = normalizeString(agentId);
+  if (!normalizedAgentId) return null;
+  return agents.find((agent) => normalizeString(agent?.id) === normalizedAgentId) || null;
 }
 
-function resolveWorkspaceAgent(workspaceDir, agents) {
-  const normalizedWorkspace = normalizePath(workspaceDir);
-  if (!normalizedWorkspace) return null;
+function buildConfiguredModels(config) {
+  const registry = new Map();
+  const attach = (key, patch = {}) => {
+    const normalizedKey = normalizeString(key);
+    if (!normalizedKey) return null;
+    const current = registry.get(normalizedKey) || {
+      key: normalizedKey,
+      aliases: new Set(),
+      lookups: new Set()
+    };
+    if (patch.id) {
+      current.id = patch.id;
+      current.lookups.add(normalizeModelLookup(patch.id));
+    }
+    if (patch.name) {
+      current.name = patch.name;
+      current.lookups.add(normalizeModelLookup(patch.name));
+    }
+    if (patch.provider) {
+      current.provider = patch.provider;
+    }
+    const keyTail = normalizedKey.includes('/') ? normalizedKey.split('/').pop() : normalizedKey;
+    current.lookups.add(normalizeModelLookup(normalizedKey));
+    current.lookups.add(normalizeModelLookup(keyTail));
+    const aliases = Array.isArray(patch.aliases) ? patch.aliases : [];
+    aliases.forEach((alias) => {
+      const normalizedAlias = normalizeString(alias);
+      if (!normalizedAlias) return;
+      current.aliases.add(normalizedAlias);
+      current.lookups.add(normalizeModelLookup(normalizedAlias));
+    });
+    registry.set(normalizedKey, current);
+    return current;
+  };
 
-  return (
-    agents.find((agent) => normalizePath(agent?.workspace) === normalizedWorkspace) ||
-    null
-  );
+  const defaultModels = config?.agents?.defaults?.models || {};
+  Object.entries(defaultModels).forEach(([key, value]) => {
+    const aliases = [];
+    if (typeof value?.alias === 'string') {
+      aliases.push(value.alias);
+    } else if (Array.isArray(value?.alias)) {
+      aliases.push(...value.alias);
+    }
+    attach(key, { aliases });
+  });
+
+  const providers = config?.models?.providers || {};
+  Object.entries(providers).forEach(([providerKey, provider]) => {
+    const models = Array.isArray(provider?.models) ? provider.models : [];
+    models.forEach((model) => {
+      const modelId = normalizeString(model?.id);
+      if (!modelId) return;
+      attach(`${providerKey}/${modelId}`, {
+        provider: providerKey,
+        id: modelId,
+        name: normalizeString(model?.name) || modelId
+      });
+    });
+  });
+
+  return Array.from(registry.values()).map((entry) => ({
+    key: entry.key,
+    id: entry.id || entry.key.split('/').pop(),
+    name: entry.name || entry.id || entry.key.split('/').pop(),
+    provider: entry.provider || entry.key.split('/')[0] || '',
+    aliases: Array.from(entry.aliases),
+    lookups: Array.from(entry.lookups)
+  }));
 }
 
 const OPENCLAW_CONFIG = readOpenClawConfigSync();
 const CONFIGURED_AGENTS = listConfiguredAgents(OPENCLAW_CONFIG);
-const REQUESTED_AGENT_ID =
-  String(process.env.OPENMANAGER_DEFAULT_AGENT_ID || process.env.OPENCLAW_AGENT_ID || '').trim() ||
-  null;
-const EXPLICIT_WORKSPACE_DIR =
-  String(process.env.OPENMANAGER_WORKSPACE_DIR || process.env.OPENCLAW_WORKSPACE_DIR || '').trim() ||
-  null;
-const REQUESTED_AGENT = resolveConfiguredAgent(REQUESTED_AGENT_ID, CONFIGURED_AGENTS);
-const MATCHED_WORKSPACE_AGENT = resolveWorkspaceAgent(EXPLICIT_WORKSPACE_DIR, CONFIGURED_AGENTS);
-const ACTIVE_AGENT = REQUESTED_AGENT || MATCHED_WORKSPACE_AGENT || null;
+const CONFIGURED_MODELS = buildConfiguredModels(OPENCLAW_CONFIG);
+const REQUESTED_DEFAULT_AGENT_ID = normalizeString(process.env.OPENMANAGER_DEFAULT_AGENT_ID || process.env.OPENCLAW_AGENT_ID) || null;
+const REQUESTED_DEFAULT_AGENT = resolveConfiguredAgent(REQUESTED_DEFAULT_AGENT_ID, CONFIGURED_AGENTS);
+const OPENCLAW_DEFAULT_MODEL = normalizeString(OPENCLAW_CONFIG?.agents?.defaults?.model?.primary) || null;
+const EXPLICIT_WORKSPACE_DIR = normalizePath(process.env.OPENMANAGER_WORKSPACE_DIR || process.env.OPENCLAW_WORKSPACE_DIR) || null;
 
-export const DEFAULT_AGENT_ID = ACTIVE_AGENT?.id || null;
+function resolveConfiguredModelValue(value, fallbackValue = null) {
+  const normalizedValue = normalizeString(value);
+  if (!normalizedValue) {
+    return normalizeString(fallbackValue) || null;
+  }
+
+  const directKey = CONFIGURED_MODELS.find((model) => model.key === normalizedValue);
+  if (directKey) {
+    return directKey.key;
+  }
+
+  const lowered = normalizeModelLookup(normalizedValue);
+  const matches = CONFIGURED_MODELS.filter((model) => model.lookups.includes(lowered));
+  if (matches.length === 1) {
+    return matches[0].key;
+  }
+
+  const fallback = normalizeString(fallbackValue);
+  if (fallback) {
+    const fallbackMatch = matches.find((model) => model.key === fallback);
+    if (fallbackMatch) {
+      return fallbackMatch.key;
+    }
+  }
+
+  const defaultMatch = matches.find((model) => model.key === OPENCLAW_DEFAULT_MODEL);
+  if (defaultMatch) {
+    return defaultMatch.key;
+  }
+
+  return normalizedValue;
+}
+
+const ENV_DEFAULT_MODEL = normalizeString(process.env.OPENMANAGER_DEFAULT_MODEL) || null;
+const AGENT_DEFAULT_MODEL = REQUESTED_DEFAULT_AGENT?.model
+  ? resolveConfiguredModelValue(REQUESTED_DEFAULT_AGENT.model, REQUESTED_DEFAULT_AGENT.model)
+  : null;
+const REQUESTED_DEFAULT_AGENT_WORKSPACE = normalizePath(REQUESTED_DEFAULT_AGENT?.workspace) || null;
+
+export const DEFAULT_AGENT_ID = REQUESTED_DEFAULT_AGENT?.id || null;
 export const DEFAULT_MODEL =
-  String(process.env.OPENMANAGER_DEFAULT_MODEL || '').trim() ||
-  ACTIVE_AGENT?.model ||
-  OPENCLAW_CONFIG?.agents?.defaults?.model?.primary ||
+  resolveConfiguredModelValue(ENV_DEFAULT_MODEL, ENV_DEFAULT_MODEL) ||
+  AGENT_DEFAULT_MODEL ||
+  resolveConfiguredModelValue(OPENCLAW_DEFAULT_MODEL, OPENCLAW_DEFAULT_MODEL) ||
   null;
 export const WORKSPACE_DIR =
   EXPLICIT_WORKSPACE_DIR ||
-  ACTIVE_AGENT?.workspace ||
-  OPENCLAW_CONFIG?.agents?.defaults?.workspace ||
+  REQUESTED_DEFAULT_AGENT_WORKSPACE ||
+  normalizePath(OPENCLAW_CONFIG?.agents?.defaults?.workspace) ||
   join(OPENCLAW_HOME, 'workspace');
 export const PROJECTS_DIR = join(WORKSPACE_DIR, 'projects');
 export const INDEX_FILE = join(PROJECTS_DIR, '.projects-index.json');
 export const RUNTIME_DEFAULTS = {
   workspaceDir: WORKSPACE_DIR,
   defaultAgentId: DEFAULT_AGENT_ID,
+  defaultAgentWorkspace: REQUESTED_DEFAULT_AGENT_WORKSPACE,
   defaultModel: DEFAULT_MODEL,
-  requestedAgentId: REQUESTED_AGENT_ID,
   source: {
-    workspace: EXPLICIT_WORKSPACE_DIR ? 'env:workspace' : ACTIVE_AGENT?.workspace ? 'agent' : 'openclaw-default',
-    model: process.env.OPENMANAGER_DEFAULT_MODEL ? 'env:model' : ACTIVE_AGENT?.model ? 'agent' : OPENCLAW_CONFIG?.agents?.defaults?.model?.primary ? 'openclaw-default' : 'none'
+    workspace: EXPLICIT_WORKSPACE_DIR
+      ? 'env:workspace'
+      : REQUESTED_DEFAULT_AGENT_WORKSPACE
+        ? 'default-agent'
+        : OPENCLAW_CONFIG?.agents?.defaults?.workspace
+          ? 'openclaw-default'
+          : 'fallback',
+    model: ENV_DEFAULT_MODEL ? 'env:model' : AGENT_DEFAULT_MODEL ? 'default-agent' : OPENCLAW_DEFAULT_MODEL ? 'openclaw-default' : 'none'
   }
 };
 
@@ -132,4 +242,10 @@ export async function getProjectOrThrow(name) {
     throw new Error('项目不存在');
   }
   return { index, project };
+}
+
+export function resolveOpenClawModel(value, options = {}) {
+  const fallbackToDefault = options.fallbackToDefault !== false;
+  const fallbackValue = fallbackToDefault ? DEFAULT_MODEL : null;
+  return resolveConfiguredModelValue(value, fallbackValue);
 }
