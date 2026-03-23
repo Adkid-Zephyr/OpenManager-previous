@@ -4,6 +4,7 @@ import { join } from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import {
+  resolveOpenClawModel,
   PROJECTS_DIR,
   getProjectOrThrow,
   readIndex,
@@ -13,7 +14,11 @@ import { countSessions } from '../lib/memory-store.js';
 import {
   DEFAULT_MODEL,
   buildDefaultProjectDescription,
-  buildSharedMemoryTemplate
+  buildProjectAgentTemplate,
+  buildProjectBootstrapTemplate,
+  buildProjectIdentityTemplate,
+  buildSharedMemoryTemplate,
+  PROJECT_BOOTSTRAP_MARKER
 } from '../lib/project-template.js';
 
 const execAsync = promisify(exec);
@@ -39,6 +44,42 @@ function buildAgentSlug(name) {
   return `project-${Buffer.from(name).toString('hex').slice(0, 16)}`;
 }
 
+function shouldRefreshProjectAgentsFile(content) {
+  const value = String(content || '');
+  return !value || value.includes(PROJECT_BOOTSTRAP_MARKER) || value.startsWith('# AGENTS.md - Your Workspace');
+}
+
+function shouldRefreshProjectIdentityFile(content) {
+  const value = String(content || '');
+  return !value || value.includes(PROJECT_BOOTSTRAP_MARKER);
+}
+
+async function syncProjectBootstrapFiles(project, options = {}) {
+  const projectName = project?.name;
+  const projectPath = project?.path;
+  if (!projectName || !projectPath) return;
+
+  const agentId = options.agentId || null;
+  const agentsPath = join(projectPath, 'AGENTS.md');
+  const bootstrapPath = join(projectPath, 'BOOTSTRAP.md');
+  const identityPath = join(projectPath, 'IDENTITY.md');
+
+  const currentAgents = existsSync(agentsPath) ? await readFile(agentsPath, 'utf-8') : '';
+  if (shouldRefreshProjectAgentsFile(currentAgents)) {
+    await writeFile(agentsPath, buildProjectAgentTemplate(projectName, agentId));
+  }
+
+  const currentBootstrap = existsSync(bootstrapPath) ? await readFile(bootstrapPath, 'utf-8') : '';
+  if (!currentBootstrap || currentBootstrap.includes(PROJECT_BOOTSTRAP_MARKER)) {
+    await writeFile(bootstrapPath, buildProjectBootstrapTemplate(projectName));
+  }
+
+  const currentIdentity = existsSync(identityPath) ? await readFile(identityPath, 'utf-8') : '';
+  if (shouldRefreshProjectIdentityFile(currentIdentity)) {
+    await writeFile(identityPath, buildProjectIdentityTemplate(projectName, agentId));
+  }
+}
+
 async function createAndBindProjectAgent(project, config, options = {}) {
   const existingAgents = await listOpenClawAgents();
   const existingIds = new Set(existingAgents.map((agent) => agent.id));
@@ -53,15 +94,26 @@ async function createAndBindProjectAgent(project, config, options = {}) {
   }
 
   const workspacePath = options.workspacePath || config.workspacePath || project.path;
-  const model = options.model || config.model || DEFAULT_MODEL;
+  const model = resolveOpenClawModel(options.model || config.model || DEFAULT_MODEL) || null;
+  const args = [
+    'openclaw',
+    'agents',
+    'add',
+    JSON.stringify(nextId),
+    '--workspace',
+    JSON.stringify(workspacePath)
+  ];
 
-  await execAsync(
-    `openclaw agents add ${JSON.stringify(nextId)} --workspace ${JSON.stringify(workspacePath)} --model ${JSON.stringify(model)} --non-interactive --json`,
-    {
-      timeout: 20000,
-      env: { ...process.env, HOME: process.env.HOME }
-    }
-  );
+  if (model) {
+    args.push('--model', JSON.stringify(model));
+  }
+
+  args.push('--non-interactive', '--json');
+
+  await execAsync(args.join(' '), {
+    timeout: 20000,
+    env: { ...process.env, HOME: process.env.HOME }
+  });
 
   const nextConfig = {
     ...config,
@@ -73,6 +125,7 @@ async function createAndBindProjectAgent(project, config, options = {}) {
   };
 
   await writeFile(join(project.path, '.project.json'), JSON.stringify(nextConfig, null, 2));
+  await syncProjectBootstrapFiles(project, { agentId: nextId });
   return { agentId: nextId, workspacePath, model, config: nextConfig };
 }
 
@@ -125,7 +178,7 @@ export const projectRoutes = {
       description: description || buildDefaultProjectDescription(name),
       createdAt: new Date().toISOString(),
       currentSession: null,
-      model: model || DEFAULT_MODEL,
+      model: resolveOpenClawModel(model || DEFAULT_MODEL) || null,
       tags: [],
       agentId: null,
       workspacePath: workspacePath || null,
@@ -141,6 +194,7 @@ export const projectRoutes = {
       join(tasksDir, 'tasks.json'),
       JSON.stringify({ tasks: [], nextId: 1 }, null, 2)
     );
+    await syncProjectBootstrapFiles({ name, path: projectDir }, { agentId: null });
 
     index.projects.push({
       name,
@@ -240,12 +294,13 @@ export const projectRoutes = {
 
     const config = JSON.parse(await readFile(configPath, 'utf-8'));
     const pick = (key, fallback) => Object.prototype.hasOwnProperty.call(body, key) ? body[key] : fallback;
+    const selectedModel = resolveOpenClawModel(pick('model', config.model ?? DEFAULT_MODEL) || DEFAULT_MODEL) || null;
     const nextConfig = {
       ...config,
       description: pick('description', config.description ?? '') ?? '',
       agentId: pick('agentId', config.agentId ?? null),
       workspacePath: pick('workspacePath', config.workspacePath ?? null),
-      model: pick('model', config.model ?? DEFAULT_MODEL) || DEFAULT_MODEL,
+      model: selectedModel,
       runtime: pick('runtime', config.runtime ?? 'gateway') === 'local' ? 'local' : 'gateway',
       workspaceMode: ['main', 'project', 'custom'].includes(pick('workspaceMode', config.workspaceMode ?? 'main'))
         ? pick('workspaceMode', config.workspaceMode ?? 'main')

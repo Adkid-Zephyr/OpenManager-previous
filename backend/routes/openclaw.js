@@ -3,7 +3,7 @@ import { mkdir, open as openFile, readFile } from 'fs/promises';
 import { exec, spawn } from 'child_process';
 import { basename, join } from 'path';
 import { promisify } from 'util';
-import { HOME_DIR, WORKSPACE_DIR } from '../context.js';
+import { DEFAULT_AGENT_ID, DEFAULT_MODEL, HOME_DIR, RUNTIME_DEFAULTS, WORKSPACE_DIR } from '../context.js';
 import {
   appendSessionEntry,
   getRecentSessionEntries,
@@ -15,10 +15,10 @@ import {
 const execAsync = promisify(exec);
 
 const CONTEXT_LIMITS = {
-  sharedFirstTurn: 1200,
-  sharedFollowup: 420,
-  summaryFirstTurn: 1000,
-  summaryFollowup: 360
+  sharedFirstTurn: 600,
+  sharedFollowup: 320,
+  summaryFirstTurn: 480,
+  summaryFollowup: 260
 };
 const CHAT_RUN_TTL_MS = 10 * 60 * 1000;
 const CHAT_RUN_MAX_EVENTS = 160;
@@ -113,6 +113,25 @@ function isIdentityTurn(message) {
   if (!normalized || normalized.length > 80) return false;
 
   return /^(你是|你现在是|现在是|who are you|are you|main|dashboard|你用的是哪个agent|你是main还是dashboard agent)/i.test(normalized);
+}
+
+function isDirectActionTurn(message) {
+  const normalized = String(message || '').trim();
+  if (!normalized) return false;
+
+  if (/`[^`]+`/.test(normalized)) {
+    return true;
+  }
+
+  if (/(^|[\s(])(cat|ls|pwd|rg|grep|git|npm|pnpm|yarn|bun|node|python|pip|sed|awk|tail|head|mkdir|touch|cp|mv|find|curl|wget|ssh|docker|kubectl|open)(?=$|[\s)`])/i.test(normalized)) {
+    return true;
+  }
+
+  if (/(\/Users\/|~\/|\.\/|\.\.\/|[A-Za-z]:\\).+/.test(normalized)) {
+    return true;
+  }
+
+  return /(读取|查看|打开|搜索|查找|编辑|修改|创建|删除|运行|执行|安装|修复|测试|读一下|看一下|查一下|read|open|edit|write|fix|run|install|test|search|find)/i.test(normalized);
 }
 
 function formatRecentEntries(entries, currentMessage) {
@@ -220,9 +239,9 @@ async function readTaskSummary(projectPath, limit = 4) {
   }
 }
 
-async function buildContextualMessage(projectName, sessionId, currentMessage) {
+async function buildProjectContextNote(projectName, sessionId, currentMessage) {
   if (!projectName || !sessionId) {
-    return currentMessage;
+    return '';
   }
 
   const projectPath = join(WORKSPACE_DIR, 'projects', projectName);
@@ -230,81 +249,85 @@ async function buildContextualMessage(projectName, sessionId, currentMessage) {
   const recentEntries = await getRecentSessionEntries(projectPath, sessionId, 10);
   const priorEntries = stripCurrentUserEcho(recentEntries, currentMessage);
   const hasConversationHistory = priorEntries.some((entry) => ['user', 'assistant'].includes(entry.type));
-  const simpleTurn = hasConversationHistory && isSimpleTurn(currentMessage);
+  const simpleTurn = isSimpleTurn(currentMessage);
   const identityTurn = isIdentityTurn(currentMessage);
+  const directActionTurn = isDirectActionTurn(currentMessage);
+
+  if (simpleTurn || identityTurn || directActionTurn) {
+    return '';
+  }
 
   const sections = [
-    '你是 OpenManager 的项目对话助手。',
     `项目：${projectName}`,
     `会话：${sessionId}`
   ];
 
-  if (!simpleTurn && !identityTurn) {
-    const rawSharedMemory = existsSync(sharedPath) ? await readFile(sharedPath, 'utf-8') : '';
-    const sharedMemory = squeezeText(
-      rawSharedMemory,
-      hasConversationHistory ? 320 : 600
-    );
-    if (sharedMemory) {
-      sections.push(`项目共享记忆：\n${sharedMemory}`);
-    }
+  const rawSharedMemory = existsSync(sharedPath) ? await readFile(sharedPath, 'utf-8') : '';
+  const sharedMemory = squeezeText(
+    rawSharedMemory,
+    hasConversationHistory ? CONTEXT_LIMITS.sharedFollowup : CONTEXT_LIMITS.sharedFirstTurn
+  );
+  if (sharedMemory) {
+    sections.push(`项目共享记忆：\n${sharedMemory}`);
+  }
 
-    const hotState = await readSessionHotState(projectPath, sessionId);
-    const hotBlock = formatHotState(hotState);
-    if (hotBlock) {
-      sections.push(`当前工作记忆：\n${hotBlock}`);
-    }
+  const hotState = await readSessionHotState(projectPath, sessionId);
+  const hotBlock = formatHotState(hotState);
+  if (hotBlock) {
+    sections.push(`当前工作记忆：\n${hotBlock}`);
+  }
 
-    const factsBlock = formatFactsState(await readSessionFactsState(projectPath, sessionId), 6);
-    if (factsBlock) {
-      sections.push(`关键事实：\n${factsBlock}`);
-    }
+  const factsBlock = formatFactsState(await readSessionFactsState(projectPath, sessionId), 6);
+  if (factsBlock) {
+    sections.push(`关键事实：\n${factsBlock}`);
+  }
 
-    const summary = squeezeText(
-      stripSummaryHeading(await readSessionSummary(projectPath, sessionId)),
-      hasConversationHistory ? 260 : 480
-    );
-    if (summary && !/^暂无摘要/.test(summary)) {
-      sections.push(`当前会话摘要：\n${summary}`);
-    }
+  const summary = squeezeText(
+    stripSummaryHeading(await readSessionSummary(projectPath, sessionId)),
+    hasConversationHistory ? CONTEXT_LIMITS.summaryFollowup : CONTEXT_LIMITS.summaryFirstTurn
+  );
+  if (summary && !/^暂无摘要/.test(summary)) {
+    sections.push(`当前会话摘要：\n${summary}`);
+  }
 
-    if (!hasConversationHistory || /任务|待办|todo|计划|安排/.test(currentMessage)) {
-      sections.push(`当前未完成任务：\n${await readTaskSummary(projectPath, 4)}`);
-    }
+  if (!hasConversationHistory || /任务|待办|todo|计划|安排/.test(currentMessage)) {
+    sections.push(`当前未完成任务：\n${await readTaskSummary(projectPath, 4)}`);
   }
 
   const recentBlock = formatRecentEntries(recentEntries.slice(-6), currentMessage);
-  if (!identityTurn && recentBlock !== '暂无最近对话。') {
+  if (recentBlock !== '暂无最近对话。') {
     sections.push(`最近对话：\n${recentBlock}`);
   }
 
-  if (identityTurn) {
+  return sections.length > 2 ? sections.join('\n\n') : '';
+}
+
+function buildLocalCodexPrompt({ project, session, userMessage, projectCwd, contextNote }) {
+  const sections = [
+    '你在 OpenManager 中作为本地执行助手工作。',
+    `当前项目：${project}`,
+    `当前会话：${session}`,
+    `首选工作目录：${projectCwd}`,
+    '优先级：先处理用户当前请求，不要因为项目记忆而失语，也不要把注意力锁死在 memory 文件上。',
+    '执行规则：只有在确实需要时才读文件、跑命令、改代码；一旦涉及本地操作，就在相关目录真实执行，并以结果为准。'
+  ];
+
+  if (contextNote) {
     sections.push(
-      `当前用户请求：\n${currentMessage}`,
-      '这是身份/归属类问题。直接一句话回答，不要扫描项目，不要展开额外说明。'
+      '项目附加上下文（按需参考，可忽略；不能因此限制正常工具使用或文件访问）：',
+      contextNote
     );
-    return sections.join('\n\n');
   }
 
-  sections.push(`当前用户请求：\n${currentMessage}`);
-  sections.push('产品目标：支持多项目并行、记忆清晰、执行高效。回答尽量短，先结论后细节。');
-  sections.push('执行契约：涉及文件、代码、命令、安装、下载、日志时必须真实执行；没执行成功就明确说明，不要假装完成。');
-
+  sections.push(`当前用户请求：\n${userMessage}`);
   return sections.join('\n\n');
 }
 
-function buildLocalCodexPrompt({ project, session, message, projectCwd, contextualMessage }) {
-  return [
-    '你是 OpenManager 的项目对话执行助手。',
-    `当前项目：${project}`,
-    `当前会话：${session}`,
-    `项目工作目录：${projectCwd}`,
-    '工作原则：多项目并行、记忆清晰、执行高效。',
-    '回答规则：能直接回答的就直接回答；简单身份/状态问题只回一句话；不要为了简单问题扫描整个项目。',
-    '执行规则：只有在确实需要时才读文件、跑命令、改代码；一旦涉及本地操作，务必在项目工作目录中真实执行，并以结果为准。',
-    '上下文如下：',
-    contextualMessage
-  ].join('\n\n');
+function getLocalCodexAddDirs(executionConfig) {
+  return [...new Set([
+    executionConfig?.cwd,
+    executionConfig?.projectPath
+  ].filter(Boolean))];
 }
 
 function trimText(text, limit = 180) {
@@ -781,7 +804,7 @@ async function runOpenClawChatTurn({ project, session, contextualMessage, execut
   });
 }
 
-async function runCodexChatTurn({ project, session, contextualMessage, executionConfig, projectConfig, control, onProcess = () => {}, onEvent = () => {} }) {
+async function runCodexChatTurn({ project, session, message, contextNote, executionConfig, projectConfig, control, onProcess = () => {}, onEvent = () => {} }) {
   onEvent({ type: 'phase', phase: 'context', label: '准备上下文' });
   onEvent({ type: 'phase', phase: 'thinking', label: 'thinking', detail: '等待本地执行器返回结果' });
 
@@ -789,9 +812,9 @@ async function runCodexChatTurn({ project, session, contextualMessage, execution
   const codexPrompt = buildLocalCodexPrompt({
     project,
     session,
-    message: contextualMessage,
+    userMessage: message,
     projectCwd: executionConfig.cwd,
-    contextualMessage
+    contextNote
   });
 
   return new Promise((resolve) => {
@@ -805,10 +828,12 @@ async function runCodexChatTurn({ project, session, contextualMessage, execution
       '--json',
       '--color',
       'never',
-      '--ephemeral',
-      '--add-dir',
-      executionConfig.cwd
+      '--ephemeral'
     ];
+
+    getLocalCodexAddDirs(executionConfig).forEach((dir) => {
+      args.push('--add-dir', dir);
+    });
 
     if (projectConfig?.model && /^(gpt|o[1345]|codex)/i.test(projectConfig.model)) {
       args.push('-m', projectConfig.model);
@@ -1003,13 +1028,13 @@ async function runChatTurn({ project, session, message, control = { cancelReques
     `[OpenClaw] Chat request: project=${project}, session=${session}, runtime=${executionConfig.runtime}, message=${message.substring(0, 50)}...`
   );
 
-  const contextualMessage = await buildContextualMessage(project, session, message);
-
   if (executionConfig.runtime === 'local') {
+    const contextNote = await buildProjectContextNote(project, session, message);
     return runCodexChatTurn({
       project,
       session,
-      contextualMessage,
+      message,
+      contextNote,
       executionConfig,
       projectConfig,
       control,
@@ -1021,7 +1046,7 @@ async function runChatTurn({ project, session, message, control = { cancelReques
   return runOpenClawChatTurn({
     project,
     session,
-    contextualMessage,
+    contextualMessage: message,
     executionConfig,
     projectConfig,
     control,
@@ -1172,6 +1197,14 @@ export const openclawRoutes = {
     }
   },
 
+  'GET /api/openclaw/runtime': async () => ({
+    workspaceDir: WORKSPACE_DIR,
+    defaultAgentId: DEFAULT_AGENT_ID,
+    defaultAgentWorkspace: RUNTIME_DEFAULTS.defaultAgentWorkspace,
+    defaultModel: DEFAULT_MODEL,
+    source: RUNTIME_DEFAULTS.source
+  }),
+
   'GET /api/openclaw/models': async () => {
     try {
       const { stdout } = await execAsync('openclaw models list --json', {
@@ -1186,7 +1219,8 @@ export const openclawRoutes = {
 
       return {
         count: models.length,
-        defaultModel: defaultModel?.name || null,
+        defaultModel: defaultModel?.key || defaultModel?.name || null,
+        defaultModelName: defaultModel?.name || null,
         models
       };
     } catch (error) {
