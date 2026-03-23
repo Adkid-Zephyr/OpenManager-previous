@@ -43,7 +43,6 @@ function buildAgentSlug(name) {
 
   return `project-${Buffer.from(name).toString('hex').slice(0, 16)}`;
 }
-
 function shouldRefreshProjectAgentsFile(content) {
   const value = String(content || '');
   return !value || value.includes(PROJECT_BOOTSTRAP_MARKER) || value.startsWith('# AGENTS.md - Your Workspace');
