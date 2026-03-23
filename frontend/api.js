@@ -190,6 +190,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           }),
+        runtime: () => json('/api/openclaw/runtime'),
         agents: () => json('/api/openclaw/agents'),
         models: () => json('/api/openclaw/models'),
         logs: () => json('/api/openclaw/logs'),

@@ -238,6 +238,9 @@ That behavior is intentional, but it should be understood before use.
 - `OPENMANAGER_WORKSPACE_DIR`
   Optional override for where project runtime data lives
 
+- `OPENMANAGER_DEFAULT_AGENT_ID`
+  Optional default agent for this OpenManager instance. If set, OpenManager will try to reuse that agent's workspace and model as the instance defaults.
+
 - `OPENCLAW_WORKSPACE_DIR`
   Legacy-compatible override if you already manage your workspace that way
 
@@ -247,10 +250,34 @@ That behavior is intentional, but it should be understood before use.
 - `OPENMANAGER_ALLOWED_ORIGINS`
   Optional comma-separated list of extra origins allowed to call the local API
 
-If no workspace override is provided, OpenManager falls back to:
+If no workspace override is provided, OpenManager falls back in this order:
+
+1. `OPENMANAGER_WORKSPACE_DIR`
+2. `OPENCLAW_WORKSPACE_DIR`
+3. the workspace of `OPENMANAGER_DEFAULT_AGENT_ID` if that agent exists
+4. the OpenClaw default workspace
+5. `~/.openclaw/workspace`
+
+Likewise, the project default model now falls back to:
+
+1. `OPENMANAGER_DEFAULT_MODEL`
+2. the configured model of `OPENMANAGER_DEFAULT_AGENT_ID`
+3. the OpenClaw default primary model
+
+That means multi-agent setups no longer need a hard-coded model placeholder or a separate manual workspace export just to target one agent instance.
+
+## Multi-Agent Example
+
+If you want one OpenManager instance to follow a specific OpenClaw agent such as `cooder`, start it with:
+
+```bash
+OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+```
+
+You can still force a workspace explicitly:
 
 ```text
-~/.openclaw/workspace
+OPENMANAGER_WORKSPACE_DIR=/your/path npm start
 ```
 
 ## Project Data Layout
@@ -308,6 +335,14 @@ Start it with:
 
 ```bash
 OPENMANAGER_WORKSPACE_DIR=/your/path npm start
+```
+
+### I want this instance to default to a specific OpenClaw agent
+
+Start it with:
+
+```bash
+OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
 ```
 
 ### I use a custom reverse proxy or origin

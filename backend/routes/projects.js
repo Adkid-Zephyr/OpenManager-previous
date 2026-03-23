@@ -4,6 +4,7 @@ import { join } from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import {
+  DEFAULT_AGENT_ID,
   PROJECTS_DIR,
   getProjectOrThrow,
   readIndex,
@@ -53,15 +54,26 @@ async function createAndBindProjectAgent(project, config, options = {}) {
   }
 
   const workspacePath = options.workspacePath || config.workspacePath || project.path;
-  const model = options.model || config.model || DEFAULT_MODEL;
+  const model = options.model || config.model || DEFAULT_MODEL || null;
+  const args = [
+    'openclaw',
+    'agents',
+    'add',
+    JSON.stringify(nextId),
+    '--workspace',
+    JSON.stringify(workspacePath)
+  ];
 
-  await execAsync(
-    `openclaw agents add ${JSON.stringify(nextId)} --workspace ${JSON.stringify(workspacePath)} --model ${JSON.stringify(model)} --non-interactive --json`,
-    {
-      timeout: 20000,
-      env: { ...process.env, HOME: process.env.HOME }
-    }
-  );
+  if (model) {
+    args.push('--model', JSON.stringify(model));
+  }
+
+  args.push('--non-interactive', '--json');
+
+  await execAsync(args.join(' '), {
+    timeout: 20000,
+    env: { ...process.env, HOME: process.env.HOME }
+  });
 
   const nextConfig = {
     ...config,
@@ -125,9 +137,9 @@ export const projectRoutes = {
       description: description || buildDefaultProjectDescription(name),
       createdAt: new Date().toISOString(),
       currentSession: null,
-      model: model || DEFAULT_MODEL,
+      model: model || DEFAULT_MODEL || null,
       tags: [],
-      agentId: null,
+      agentId: DEFAULT_AGENT_ID,
       workspacePath: workspacePath || null,
       runtime: 'gateway',
       workspaceMode: workspacePath ? 'custom' : 'main'

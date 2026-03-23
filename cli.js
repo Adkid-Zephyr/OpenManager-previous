@@ -2,20 +2,14 @@
 
 import { readFile, writeFile, mkdir, readdir, rm } from 'fs/promises';
 import { join } from 'path';
-import { homedir } from 'os';
 import { existsSync } from 'fs';
 import {
   DEFAULT_MODEL,
   buildDefaultProjectDescription,
   buildSharedMemoryTemplate
 } from './backend/lib/project-template.js';
+import { DEFAULT_AGENT_ID, WORKSPACE_DIR } from './backend/context.js';
 
-const HOME_DIR = process.env.HOME || homedir();
-const OPENCLAW_HOME = process.env.OPENCLAW_HOME || join(HOME_DIR, '.openclaw');
-const WORKSPACE_DIR =
-  process.env.OPENMANAGER_WORKSPACE_DIR ||
-  process.env.OPENCLAW_WORKSPACE_DIR ||
-  join(OPENCLAW_HOME, 'workspace');
 const PROJECTS_DIR = join(WORKSPACE_DIR, 'projects');
 const INDEX_FILE = join(PROJECTS_DIR, '.projects-index.json');
 
@@ -79,8 +73,9 @@ async function createProject(name, description = '') {
     description: description || buildDefaultProjectDescription(name),
     createdAt: new Date().toISOString(),
     currentSession: null,
-    model: DEFAULT_MODEL,
-    tags: []
+    model: DEFAULT_MODEL || null,
+    tags: [],
+    agentId: DEFAULT_AGENT_ID
   };
   
   await writeFile(join(projectDir, '.project.json'), JSON.stringify(config, null, 2));

@@ -238,6 +238,9 @@ OpenManager 依赖 OpenClaw CLI 提供下面这些能力：
 - `OPENMANAGER_WORKSPACE_DIR`
   可选，用来指定 OpenManager 的运行数据目录
 
+- `OPENMANAGER_DEFAULT_AGENT_ID`
+  可选，用来指定当前这个 OpenManager 实例默认跟随哪个 OpenClaw agent。设置后，OpenManager 会优先复用这个 agent 的 workspace 和模型。
+
 - `OPENCLAW_WORKSPACE_DIR`
   可选，兼容你已有的 OpenClaw workspace 配置方式
 
@@ -247,10 +250,34 @@ OpenManager 依赖 OpenClaw CLI 提供下面这些能力：
 - `OPENMANAGER_ALLOWED_ORIGINS`
   可选，逗号分隔，允许额外 origin 调用本地 API
 
-如果没有额外指定 workspace，OpenManager 默认使用：
+如果没有额外指定 workspace，OpenManager 会按下面顺序回退：
+
+1. `OPENMANAGER_WORKSPACE_DIR`
+2. `OPENCLAW_WORKSPACE_DIR`
+3. `OPENMANAGER_DEFAULT_AGENT_ID` 对应 agent 的 workspace
+4. OpenClaw 默认 workspace
+5. `~/.openclaw/workspace`
+
+项目默认模型也会按下面顺序回退：
+
+1. `OPENMANAGER_DEFAULT_MODEL`
+2. `OPENMANAGER_DEFAULT_AGENT_ID` 对应 agent 的模型
+3. OpenClaw 默认主模型
+
+这意味着在多 agent 场景下，不再需要靠写死模型占位值，或者每次单独导出 workspace 才能把一个实例绑定到指定 agent。
+
+## 多 Agent 示例
+
+如果你想让某个 OpenManager 实例默认跟随 `cooder`，可以直接这样启动：
+
+```bash
+OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+```
+
+如果你仍然想显式强制 workspace，也可以继续这样：
 
 ```text
-~/.openclaw/workspace
+OPENMANAGER_WORKSPACE_DIR=/your/path npm start
 ```
 
 ## 运行数据结构
@@ -308,6 +335,14 @@ openclaw --help
 
 ```bash
 OPENMANAGER_WORKSPACE_DIR=/your/path npm start
+```
+
+### 我想让这个实例默认跟随某个 OpenClaw agent
+
+这样启动：
+
+```bash
+OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
 ```
 
 ### 我用了自定义域名或反向代理

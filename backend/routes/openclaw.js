@@ -3,7 +3,7 @@ import { mkdir, open as openFile, readFile } from 'fs/promises';
 import { exec, spawn } from 'child_process';
 import { basename, join } from 'path';
 import { promisify } from 'util';
-import { HOME_DIR, WORKSPACE_DIR } from '../context.js';
+import { DEFAULT_AGENT_ID, DEFAULT_MODEL, HOME_DIR, RUNTIME_DEFAULTS, WORKSPACE_DIR } from '../context.js';
 import {
   appendSessionEntry,
   getRecentSessionEntries,
@@ -672,7 +672,7 @@ async function runOpenClawChatTurn({ project, session, contextualMessage, execut
 
     onEvent({
       type: 'note',
-      detail: `${projectConfig?.agentId ? `Agent ${projectConfig.agentId}` : '默认 main'} · ${executionConfig.cwd}`
+      detail: `${projectConfig?.agentId ? `Agent ${projectConfig.agentId}` : DEFAULT_AGENT_ID ? `实例默认 Agent ${DEFAULT_AGENT_ID}` : '默认 main'} · ${executionConfig.cwd}`
     });
 
     const logWatcher = setInterval(async () => {
@@ -1171,6 +1171,14 @@ export const openclawRoutes = {
       return { agents: [], error: error.message };
     }
   },
+
+  'GET /api/openclaw/runtime': async () => ({
+    workspaceDir: WORKSPACE_DIR,
+    defaultAgentId: DEFAULT_AGENT_ID,
+    defaultModel: DEFAULT_MODEL,
+    requestedAgentId: RUNTIME_DEFAULTS.requestedAgentId,
+    source: RUNTIME_DEFAULTS.source
+  }),
 
   'GET /api/openclaw/models': async () => {
     try {

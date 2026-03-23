@@ -1,4 +1,6 @@
-export const DEFAULT_MODEL = 'qwen3.5-plus';
+import { DEFAULT_MODEL as RUNTIME_DEFAULT_MODEL } from '../context.js';
+
+export const DEFAULT_MODEL = RUNTIME_DEFAULT_MODEL || '';
 
 export function buildDefaultProjectDescription(name) {
   return `${name} 的持续工作空间，适合沉淀目标、任务、上下文和多轮会话。`;

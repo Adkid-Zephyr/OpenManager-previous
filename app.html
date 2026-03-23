@@ -1126,6 +1126,9 @@
       <div class="helper-card" style="margin-bottom: 16px;">
         建议把项目名写成一个长期工作主题，把会话名写成当前阶段，例如「需求梳理」「接口联调」「发布收尾」。
       </div>
+      <div class="helper-card" id="createProjectRuntimeDefaults" style="margin-bottom: 16px;">
+        正在读取当前 OpenManager 实例的默认 agent、workspace 和模型。
+      </div>
       <div class="form-group" style="margin-bottom: 12px;">
         <label class="checkbox-card">
           <input type="checkbox" id="newProjectAutoAgent" onchange="toggleCreateProjectAgentOptions()">
@@ -1147,7 +1150,7 @@
             <select id="newProjectModelSelect" onchange="syncModelInputFromSelect('newProjectModel', 'newProjectModelSelect')" style="width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; margin-bottom: 10px;">
               <option value="">正在加载可用模型...</option>
             </select>
-            <input type="text" id="newProjectModel" value="qwen3.5-plus" placeholder="例如：qwen3.5-plus 或 bailian/qwen3.5-plus" oninput="syncModelSelectFromInput('newProjectModel', 'newProjectModelSelect')">
+            <input type="text" id="newProjectModel" value="" placeholder="将优先使用当前 OpenClaw 默认模型，也支持手动输入" oninput="syncModelSelectFromInput('newProjectModel', 'newProjectModelSelect')">
             <div class="muted-note" id="newProjectModelNote">将从 OpenClaw 同步可用模型，也支持手动输入别名或完整 model id。</div>
           </div>
         </div>
@@ -1262,6 +1265,13 @@
     let cachedModelsAt = 0;
     let agentsPromise = null;
     let modelsPromise = null;
+    let runtimeDefaults = {
+      workspaceDir: '',
+      defaultAgentId: '',
+      defaultModel: '',
+      requestedAgentId: '',
+      source: {}
+    };
     const activeRunStatuses = {};
     const runMonitors = {};
     const sessionActiveRunIds = {};
@@ -1312,6 +1322,7 @@
     
     // 初始化
     async function init() {
+      await loadRuntimeDefaults();
       await loadProjects();
       renderProjectList();
 
@@ -1351,6 +1362,59 @@
       } catch (error) {
         console.error('恢复深链会话失败:', error);
       }
+    }
+
+    function getPreferredModelValue(explicitValue = '') {
+      return String(explicitValue || '').trim() || runtimeDefaults.defaultModel || '';
+    }
+
+    function updateRuntimeDefaultsHint() {
+      const hint = document.getElementById('createProjectRuntimeDefaults');
+      if (!hint) return;
+
+      const parts = [];
+      if (runtimeDefaults.defaultAgentId) {
+        parts.push(`默认 Agent：${runtimeDefaults.defaultAgentId}`);
+      } else {
+        parts.push('默认 Agent：main');
+      }
+
+      if (runtimeDefaults.workspaceDir) {
+        parts.push(`工作区：${runtimeDefaults.workspaceDir}`);
+      }
+
+      if (runtimeDefaults.defaultModel) {
+        parts.push(`默认模型：${runtimeDefaults.defaultModel}`);
+      }
+
+      hint.textContent = `当前实例默认值：${parts.join(' · ')}。新项目会优先继承这些设置，你仍然可以在项目设置里改。`;
+    }
+
+    async function loadRuntimeDefaults() {
+      try {
+        const data = await api.openclaw.runtime();
+        runtimeDefaults = {
+          workspaceDir: data.workspaceDir || '',
+          defaultAgentId: data.defaultAgentId || '',
+          defaultModel: data.defaultModel || '',
+          requestedAgentId: data.requestedAgentId || '',
+          source: data.source || {}
+        };
+      } catch {
+        runtimeDefaults = {
+          workspaceDir: '',
+          defaultAgentId: '',
+          defaultModel: '',
+          requestedAgentId: '',
+          source: {}
+        };
+      }
+
+      const modelInput = document.getElementById('newProjectModel');
+      if (modelInput) {
+        modelInput.value = getPreferredModelValue(modelInput.value);
+      }
+      updateRuntimeDefaultsHint();
     }
 
     function scheduleAgentPrefetch() {
@@ -1425,7 +1489,10 @@
         return `<option value="${selectedId || ''}">${selectedId || '正在加载 Agent 列表...'}</option>`;
       }
 
-      const options = [`<option value="" ${!selectedId ? 'selected' : ''}>默认 main</option>`];
+      const defaultLabel = runtimeDefaults.defaultAgentId
+        ? `跟随实例默认（${runtimeDefaults.defaultAgentId}）`
+        : '默认 main';
+      const options = [`<option value="" ${!selectedId ? 'selected' : ''}>${defaultLabel}</option>`];
       (agents || []).forEach(agent => {
         options.push(
           `<option value="${agent.id}" ${selectedId === agent.id ? 'selected' : ''}>${agent.id}${agent.workspace ? ' · ' + agent.workspace : ''}</option>`
@@ -1481,8 +1548,9 @@
       if (!select || !input) return;
 
       const currentValue = String(value || input.value || '').trim();
-      input.value = currentValue || 'qwen3.5-plus';
-      select.innerHTML = buildModelSelectOptions(cachedModels, currentValue, null, !cachedModels);
+      const resolvedValue = getPreferredModelValue(currentValue);
+      input.value = resolvedValue;
+      select.innerHTML = buildModelSelectOptions(cachedModels, resolvedValue, null, !cachedModels);
       syncModelSelectFromInput(inputId, selectId);
 
       if (note) {
@@ -2702,7 +2770,7 @@
       document.getElementById('infoDesc').textContent = project.description || '无描述';
       document.getElementById('infoCreatedAt').textContent = new Date(project.createdAt).toLocaleString('zh-CN');
       document.getElementById('infoPath').textContent = project.path;
-      document.getElementById('infoAgent').textContent = project.config?.agentId || '未绑定（使用默认 main）';
+      document.getElementById('infoAgent').textContent = project.config?.agentId || (runtimeDefaults.defaultAgentId ? `未绑定（跟随实例默认 ${runtimeDefaults.defaultAgentId}）` : '未绑定（使用默认 main）');
       const workspaceMode = project.config?.workspaceMode || (project.config?.workspacePath ? 'custom' : 'main');
       document.getElementById('infoWorkspace').textContent = workspaceMode === 'project'
         ? '当前项目目录'
@@ -2711,7 +2779,7 @@
           : '主工作区';
       document.getElementById('infoModel').textContent = project.config?.runtime === 'local'
         ? '本地 Codex'
-        : (project.config?.model || 'qwen3.5-plus');
+        : (project.config?.model || runtimeDefaults.defaultModel || '未指定（跟随 OpenClaw 默认）');
     }
     
     // 切换标签页
@@ -2847,8 +2915,8 @@
               </div>
               <div class="form-group">
                 <label>默认模型</label>
-                <select id="projectModelSelect" onchange="syncModelInputFromSelect('projectModel', 'projectModelSelect')" style="width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; margin-bottom: 10px;">${buildModelSelectOptions(cachedModels, config.model || 'qwen3.5-plus', null, !cachedModels)}</select>
-                <input type="text" id="projectModel" value="${config.model || 'qwen3.5-plus'}" placeholder="例如：qwen3.5-plus 或 bailian/qwen3.5-plus" oninput="syncModelSelectFromInput('projectModel', 'projectModelSelect')">
+                <select id="projectModelSelect" onchange="syncModelInputFromSelect('projectModel', 'projectModelSelect')" style="width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; margin-bottom: 10px;">${buildModelSelectOptions(cachedModels, getPreferredModelValue(config.model), null, !cachedModels)}</select>
+                <input type="text" id="projectModel" value="${escapeHtml(getPreferredModelValue(config.model))}" placeholder="留空则跟随当前 OpenClaw 默认模型，也支持手动输入" oninput="syncModelSelectFromInput('projectModel', 'projectModelSelect')">
                 <div class="muted-note" id="projectModelNote">${cachedModels ? `已从缓存同步 ${cachedModels.length} 个可用模型。` : '正在后台加载可用模型...'}</div>
               </div>
             </div>
@@ -2916,7 +2984,7 @@
         selectId: 'projectModelSelect',
         inputId: 'projectModel',
         noteId: 'projectModelNote',
-        value: config.model || 'qwen3.5-plus'
+        value: getPreferredModelValue(config.model)
       });
       toggleProjectWorkspacePathField();
     }
@@ -2927,7 +2995,7 @@
       const payload = {
         agentId: document.getElementById('projectAgentId').value || null,
         workspacePath: resolveProjectWorkspaceSelection(),
-        model: document.getElementById('projectModel').value.trim() || 'qwen3.5-plus',
+        model: document.getElementById('projectModel').value.trim() || runtimeDefaults.defaultModel || '',
         description: document.getElementById('projectSettingsDesc').value.trim(),
         runtime: document.getElementById('projectRuntime').value || 'gateway',
         workspaceMode: document.getElementById('projectWorkspaceMode').value || 'main'
@@ -2953,7 +3021,7 @@
       const payload = {
         agentName: document.getElementById('projectAgentName').value.trim() || null,
         workspacePath: resolveProjectWorkspaceSelection(),
-        model: document.getElementById('projectModel').value.trim() || 'qwen3.5-plus'
+        model: document.getElementById('projectModel').value.trim() || runtimeDefaults.defaultModel || ''
       };
 
       try {
@@ -2968,7 +3036,7 @@
           document.getElementById('projectAgentId').innerHTML = buildAgentSelectOptions(agents, result.agentId, false);
         }
         document.getElementById('projectWorkspacePath').value = result.workspacePath || '';
-        document.getElementById('projectModel').value = result.model || 'qwen3.5-plus';
+        document.getElementById('projectModel').value = getPreferredModelValue(result.model);
 
         showToast(`✅ 已创建并绑定 Agent：${result.agentId}`);
         await loadProjects();
@@ -2986,7 +3054,7 @@
       const autoCreateAgent = document.getElementById('newProjectAutoAgent').checked;
       const agentName = document.getElementById('newProjectAgentName').value.trim();
       const workspacePath = document.getElementById('newProjectWorkspacePath').value.trim();
-      const model = document.getElementById('newProjectModel').value.trim() || 'qwen3.5-plus';
+      const model = document.getElementById('newProjectModel').value.trim() || runtimeDefaults.defaultModel || '';
       
       if (!name) {
         alert('请输入项目名称');
@@ -3010,7 +3078,7 @@
         document.getElementById('newProjectAutoAgent').checked = false;
         document.getElementById('newProjectAgentName').value = '';
         document.getElementById('newProjectWorkspacePath').value = '';
-        document.getElementById('newProjectModel').value = 'qwen3.5-plus';
+        document.getElementById('newProjectModel').value = getPreferredModelValue();
         toggleCreateProjectAgentOptions();
         
         await loadProjects();
