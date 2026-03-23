@@ -4,19 +4,17 @@
 
 OpenManager 是一个为 OpenClaw 设计的本地优先项目工作台。
 
-它的重点不是“再做一个聊天壳”，而是把下面这些内容稳定地放进同一个长期工作容器里：
+它的作用是给 OpenClaw 补上一层更稳定的“项目工作空间”：
 
-- 项目
-- 会话
-- 共享记忆
-- 会话记忆
-- 任务
-- 文件上传
-- agent 绑定
+- 一个项目对应一个长期工作容器
+- 一个会话对应一条工作线程
+- 共享记忆、任务、文件和 agent 绑定都挂在正确的项目下面
 
-目标很明确：让多项目并行、长期上下文续接和项目记忆管理变得自然，而不是把所有内容都塞进一条超长对话里。
+如果你经常同时推进多个项目、长期续接上下文、或者不想每次重新解释背景，OpenManager 就是为这种使用方式准备的。
 
-## 它解决什么问题
+![OpenManager overview](./docs/screenshots/review-overview-root.png)
+
+## 为什么做这个项目
 
 OpenManager 把：
 
@@ -29,9 +27,9 @@ OpenManager 把：
 - 你同时推进多个 OpenClaw 项目，容易串线
 - 一个项目会持续很多天甚至很多周，需要长期记忆
 - 同一个项目有不同阶段，比如规划、执行、排查、发布
-- 你不想每次继续工作时都重新解释背景
+- 你希望文件、任务、记忆和对话都回到同一个项目上下文里
 
-## 快速部署
+## 一分钟部署
 
 ### 前置要求
 
@@ -59,26 +57,39 @@ http://127.0.0.1:3456/
 http://127.0.0.1:3456/manual.html
 ```
 
-### 这一步做了什么
+### 这一步实际会做什么
 
 - 启动本地网页界面
 - 启动本地 Node.js API
 - 运行数据写入你的 OpenClaw workspace，而不是仓库目录
 - 通过 OpenClaw 提供 agent、对话、模型、Skills、Cron 等能力
 
-### 给 OpenClaw / Codex 的部署提示词
+## 给 OpenClaw 的一键部署 Prompt
 
-如果你希望直接让另一个编码 agent 帮你部署，这段提示词通常就够了：
+如果你想直接让 OpenClaw、Codex 或其他编码 agent 帮你把这个项目部署好，直接给它这段提示词：
 
 ```text
-帮我克隆 https://github.com/Adkid-Zephyr/OpenManager.git，安装依赖，启动本地服务，验证 http://127.0.0.1:3456/ 和 http://127.0.0.1:3456/manual.html 都能正常打开，然后告诉我如何保持后台运行。
+帮我克隆 https://github.com/Adkid-Zephyr/OpenManager.git，安装依赖，启动本地服务，验证 http://127.0.0.1:3456/ 和 http://127.0.0.1:3456/manual.html 都能正常打开，然后告诉我如何保持后台运行，以及下次如何重新打开。
 ```
 
-## 项目截图
+如果你希望它解释得更完整，可以用这版：
 
-### 主工作区
+```text
+我要把 OpenManager 部署成本地日常使用的 OpenClaw 项目工作台。请帮我克隆 https://github.com/Adkid-Zephyr/OpenManager.git，确认 OpenClaw 在当前 shell 可用，安装依赖，启动应用，验证 UI 和手册页都能打开，说明运行数据会写到哪里，并告诉我下次重新启动的准确命令。
+```
 
-![OpenManager overview](./docs/screenshots/review-overview-root.png)
+## 你能得到什么
+
+- 多项目本地工作台
+- 项目级共享记忆
+- 面向长对话的会话记忆分层
+- 每个项目自己的任务和上传文件
+- 一键绑定专属 OpenClaw agent
+- 可选的本地 Codex 执行模式
+- 面向高阶用户的 Skills / Cron 面板
+- 内置的可视化用户手册
+
+## 产品预览
 
 ### 共享记忆
 
@@ -95,6 +106,10 @@ http://127.0.0.1:3456/manual.html
 ### Cron 面板
 
 ![OpenManager cron](./docs/screenshots/guide-cron-focus.png)
+
+## 项目截图
+
+更多截图可以直接查看 [`docs/screenshots/`](./docs/screenshots/)。
 
 ## 产品结构
 

@@ -2,19 +2,19 @@
 
 [中文说明](./README.zh-CN.md)
 
-OpenManager is a local-first project workspace manager built for OpenClaw.
+OpenManager is a local-first workspace UI built for OpenClaw.
 
-It helps OpenClaw users keep:
+It gives OpenClaw users a durable project layer on top of normal chat:
 
-- projects separated
-- sessions separated
-- memory organized
-- tasks and uploads attached to the right project
-- agent bindings stable over long-running work
+- one project for one long-running workspace
+- one session for one work thread
+- one place for memory, tasks, uploads, and agent bindings
 
-The product goal is simple: make multi-project work, long-running context, and project memory feel natural instead of forcing everything into one long chat thread.
+If you often work across multiple projects, return to the same context over many days, or hate re-explaining background every time you continue, OpenManager is built for that.
 
-## Why It Exists
+![OpenManager overview](./docs/screenshots/review-overview-root.png)
+
+## Why OpenManager
 
 OpenManager treats:
 
@@ -22,21 +22,21 @@ OpenManager treats:
 - a session as the conversation boundary
 - an agent as the execution boundary
 
-That model works especially well when you are:
+That model is a good fit when you are:
 
 - running several OpenClaw projects in parallel
 - revisiting the same project across many days
 - switching between planning, execution, debugging, and release work
-- trying to avoid re-explaining context every time you continue
+- trying to keep memory and files tied to the right project
 
-## Quick Deploy
+## In One Minute
 
 ### Requirements
 
 - Node.js 20+
 - OpenClaw installed and already working in your shell
 
-### Local install
+### Start locally
 
 ```bash
 git clone https://github.com/Adkid-Zephyr/OpenManager.git
@@ -51,32 +51,45 @@ Then open:
 http://127.0.0.1:3456/
 ```
 
-The manual is available at:
+Manual:
 
 ```text
 http://127.0.0.1:3456/manual.html
 ```
 
-### What this does
+### What starts
 
-- Starts a local web UI
-- Starts a local Node.js API
-- Stores runtime data in your OpenClaw workspace, not in the repo
-- Uses OpenClaw for agent listing, chat execution, models, Skills, and Cron
+- A local web UI
+- A local Node.js API
+- Runtime data inside your OpenClaw workspace, not in the repo
+- OpenClaw-backed features for agents, models, chat, Skills, and Cron
 
-### Fast path for OpenClaw or Codex
+## One-Click Prompt For OpenClaw
 
-If you want another coding agent to deploy this repo for you locally, this prompt is usually enough:
+If you want OpenClaw, Codex, or another coding agent to deploy this project for you, give it this prompt:
 
 ```text
-Clone https://github.com/Adkid-Zephyr/OpenManager.git, install dependencies, start the local server, verify http://127.0.0.1:3456/ and http://127.0.0.1:3456/manual.html both load, then tell me how to keep it running.
+Clone https://github.com/Adkid-Zephyr/OpenManager.git, install dependencies, start the local server, verify http://127.0.0.1:3456/ and http://127.0.0.1:3456/manual.html both load, then tell me how to keep it running and how to reopen it later.
 ```
 
-## Screenshots
+If you want a more guided setup, use this version:
 
-### Workspace overview
+```text
+I want to deploy OpenManager locally for daily OpenClaw use. Clone https://github.com/Adkid-Zephyr/OpenManager.git, check that OpenClaw is available in my shell, install dependencies, start the app, verify the UI and manual page both load, explain where runtime data will be stored, and give me the exact command to start it again next time.
+```
 
-![OpenManager overview](./docs/screenshots/review-overview-root.png)
+## What You Get
+
+- Multi-project local workspace management
+- Shared memory at the project level
+- Session-level memory layers for long-running conversations
+- Task tracking and file uploads per project
+- One-click binding to dedicated OpenClaw agents
+- Optional local Codex execution for project workspaces
+- Cron and Skills panels for OpenClaw power users
+- A local manual built into the app
+
+## Product Tour
 
 ### Shared memory
 
@@ -93,6 +106,10 @@ Clone https://github.com/Adkid-Zephyr/OpenManager.git, install dependencies, sta
 ### Cron
 
 ![OpenManager cron](./docs/screenshots/guide-cron-focus.png)
+
+## Screenshots
+
+More product screenshots are available in [`docs/screenshots/`](./docs/screenshots/).
 
 ## How It Works
 
