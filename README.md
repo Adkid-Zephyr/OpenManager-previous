@@ -268,10 +268,10 @@ That means multi-agent setups no longer need a hard-coded model placeholder or a
 
 ## Multi-Agent Example
 
-If you want one OpenManager instance to follow a specific OpenClaw agent such as `cooder`, start it with:
+If you want one OpenManager instance to follow a specific OpenClaw agent, start it with:
 
 ```bash
-OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+OPENMANAGER_DEFAULT_AGENT_ID=your-agent-id npm start
 ```
 
 You can still force a workspace explicitly:
@@ -342,7 +342,7 @@ OPENMANAGER_WORKSPACE_DIR=/your/path npm start
 Start it with:
 
 ```bash
-OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+OPENMANAGER_DEFAULT_AGENT_ID=your-agent-id npm start
 ```
 
 ### I use a custom reverse proxy or origin

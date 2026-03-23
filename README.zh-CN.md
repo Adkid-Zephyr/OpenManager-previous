@@ -268,10 +268,10 @@ OpenManager 依赖 OpenClaw CLI 提供下面这些能力：
 
 ## 多 Agent 示例
 
-如果你想让某个 OpenManager 实例默认跟随 `cooder`，可以直接这样启动：
+如果你想让某个 OpenManager 实例默认跟随某个指定的 OpenClaw agent，可以直接这样启动：
 
 ```bash
-OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+OPENMANAGER_DEFAULT_AGENT_ID=your-agent-id npm start
 ```
 
 如果你仍然想显式强制 workspace，也可以继续这样：
@@ -342,7 +342,7 @@ OPENMANAGER_WORKSPACE_DIR=/your/path npm start
 这样启动：
 
 ```bash
-OPENMANAGER_DEFAULT_AGENT_ID=cooder npm start
+OPENMANAGER_DEFAULT_AGENT_ID=your-agent-id npm start
 ```
 
 ### 我用了自定义域名或反向代理
