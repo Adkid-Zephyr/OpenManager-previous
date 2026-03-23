@@ -27,6 +27,16 @@ const STATIC_MIME_TYPES = {
   '.webp': 'image/webp'
 };
 
+const ALLOWED_API_ORIGINS = new Set([
+  `http://${HOST}:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+  `http://localhost:${PORT}`,
+  ...String(process.env.OPENMANAGER_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+]);
+
 function resolveStaticFile(reqUrl) {
   const pathname = decodeURIComponent(reqUrl).split('?')[0];
   if (pathname.startsWith('/api/')) {
@@ -46,6 +56,24 @@ function resolveStaticFile(reqUrl) {
   return filePath;
 }
 
+function applyApiCors(req, res) {
+  const origin = req.headers.origin;
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (!origin) {
+    return true;
+  }
+
+  if (ALLOWED_API_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    return true;
+  }
+
+  return false;
+}
+
 const routes = {
   ...projectRoutes,
   ...sessionRoutes,
@@ -56,9 +84,14 @@ const routes = {
 };
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  const isApiRequest = req.url?.startsWith('/api/');
+  if (isApiRequest) {
+    const corsAllowed = applyApiCors(req, res);
+    if (!corsAllowed) {
+      sendJson(res, 403, { error: 'Origin not allowed' });
+      return;
+    }
+  }
 
   if (req.method === 'OPTIONS') {
     res.writeHead(200);

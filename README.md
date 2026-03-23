@@ -29,9 +29,13 @@ The goal is simple: help OpenClaw users keep multiple projects, memories, tasks,
 ### Run locally
 
 ```bash
+git clone https://github.com/Adkid-Zephyr/OpenManager.git
+cd OpenManager
 npm install
 npm start
 ```
+
+This starts a local-only server on `127.0.0.1:3456` by default.
 
 Then open:
 
@@ -140,6 +144,8 @@ That behavior is intentional, but it should be understood before use.
 - This repo is designed to stay free of personal runtime data
 - Project conversations, uploads, and memory files live in the workspace, not in the repo
 - The default server host is `127.0.0.1` to avoid exposing the UI on your LAN by accident
+- Browser API access is restricted to the local OpenManager origin by default, which reduces the risk of arbitrary websites calling your local API while the app is running
+- Keep the default `HOST=127.0.0.1` unless you intentionally trust the network and understand the exposure
 
 ## Scripts
 
