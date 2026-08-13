@@ -1,5 +1,9 @@
 # OpenManager
 
+> [!IMPORTANT]
+> 此仓库是历史快照，已停止维护。安装、问题反馈、版本发布与安全更新请使用
+> [当前 OpenManager 仓库](https://github.com/Adkid-Zephyr/OpenManager)。本仓库仅供历史参考。
+
 [English README](./README.md)
 
 <p align="center">
