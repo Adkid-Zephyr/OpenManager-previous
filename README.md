@@ -1,5 +1,11 @@
 # OpenManager
 
+> [!IMPORTANT]
+> This repository is a legacy snapshot and is no longer maintained. Use the
+> current [OpenManager repository](https://github.com/Adkid-Zephyr/OpenManager)
+> for installation, issues, releases, and security updates. This snapshot is
+> retained only for historical reference.
+
 [中文说明](./README.zh-CN.md)
 
 <p align="center">
